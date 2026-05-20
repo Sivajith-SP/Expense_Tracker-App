@@ -9,10 +9,11 @@ import '../../providers/budget_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../services/auth_service.dart';
 import 'edit_profile_screen.dart';
+import '../../widgets/shimmers.dart';
 
 class SettingsScreen extends StatefulWidget {
 
-  SettingsScreen({super.key});
+  const SettingsScreen({super.key});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -100,7 +101,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               stream: ExpenseService().getExpenses(),
               builder: (context, snapshot) {
                 if (!snapshot.hasData) {
-                  return CircularProgressIndicator(color: AppColors.primary);
+                  return const Row(
+                    children: [
+                      Expanded(child: AnalyticsShimmer()),
+                      SizedBox(width: 12),
+                      Expanded(child: AnalyticsShimmer()),
+                    ],
+                  );
                 }
 
                 final expenses = snapshot.data!;
@@ -355,7 +362,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1), // also fix here
+              color: color.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: color, size: 22),

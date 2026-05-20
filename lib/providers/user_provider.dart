@@ -1,37 +1,62 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 import '../models/user_model.dart';
-
-
+import '../services/firestore_service.dart';
 
 class UserProvider extends ChangeNotifier {
   final _auth = FirebaseAuth.instance;
-  final _firestore = FirebaseFirestore.instance;
+  final _firestoreService = FirestoreService();
+  StreamSubscription<User?>? _authSubscription;
 
   AppUser? _user;
   AppUser? get user => _user;
 
   bool _isLoading = true;
+  bool _isInitialized = false;
+
   bool get isLoading => _isLoading;
+  bool get isInitialized => _isInitialized;
+
+  UserProvider() {
+    _initAuthListener();
+  }
+
+  void _initAuthListener() {
+    _authSubscription?.cancel();
+    _authSubscription = _auth.authStateChanges().listen((firebaseUser) {
+      debugPrint("[UserProvider] Auth state changed: user exists = ${firebaseUser != null}");
+      if (firebaseUser == null) {
+        _user = null;
+        _isLoading = false;
+        _isInitialized = true;
+        notifyListeners();
+      } else {
+        loadUser();
+      }
+    });
+  }
 
   // LOAD USER DATA
   Future<void> loadUser() async {
     final firebaseUser = _auth.currentUser;
 
     if (firebaseUser == null) {
+      _user = null;
       _isLoading = false;
+      _isInitialized = true;
       notifyListeners();
       return;
     }
 
-    try {
-      final doc =
-      await _firestore.collection("users").doc(firebaseUser.uid).get();
+    _isLoading = true;
+    notifyListeners();
 
-      if (doc.exists) {
-        _user = AppUser.fromMap(doc.data()!);
+    try {
+      final data = await _firestoreService.getUserData(firebaseUser.uid);
+
+      if (data != null) {
+        _user = AppUser.fromMap(data);
       } else {
         // fallback (if firestore missing)
         _user = AppUser(
@@ -40,6 +65,7 @@ class UserProvider extends ChangeNotifier {
         );
       }
     } catch (e) {
+      debugPrint("[UserProvider] Error loading user: $e");
       // fallback safety
       _user = AppUser(
         name: firebaseUser.displayName ?? "User",
@@ -48,6 +74,7 @@ class UserProvider extends ChangeNotifier {
     }
 
     _isLoading = false;
+    _isInitialized = true;
     notifyListeners();
   }
 
@@ -57,10 +84,8 @@ class UserProvider extends ChangeNotifier {
     if (firebaseUser == null) return;
 
     try {
-      //  Update in Firestore
-      await _firestore.collection("users").doc(firebaseUser.uid).update({
-        "name": name,
-      });
+      //  Update in Firestore via centralized service
+      await _firestoreService.updateName(firebaseUser.uid, name);
 
       //  Update Firebase Auth display name
       await firebaseUser.updateDisplayName(name);
@@ -80,5 +105,11 @@ class UserProvider extends ChangeNotifier {
   void clearUser() {
     _user = null;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 }

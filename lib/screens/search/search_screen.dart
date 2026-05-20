@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../providers/expense_provider.dart';
 import '../../screens/home/widgets/app_categories.dart';
 import '../../core/constants/app_colors.dart';
+import '../../widgets/shimmers.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -115,11 +116,6 @@ class _SearchScreenState extends State<SearchScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     final provider = context.watch<ExpenseProvider>();
-
-    if (provider.isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
-
     final expenses = provider.expenses;
     final now = DateTime.now();
 
@@ -205,11 +201,16 @@ class _SearchScreenState extends State<SearchScreen> {
 
           const SizedBox(height: 12),
 
-          //  RESULTS
           Expanded(
-            child: filtered.isEmpty
-                ? const Center(child: Text("No results found"))
-                : ListView.builder(
+            child: provider.isLoading
+                ? ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                    itemCount: 6,
+                    itemBuilder: (context, index) => const ExpenseTileShimmer(),
+                  )
+                : filtered.isEmpty
+                    ? const Center(child: Text("No results found"))
+                    : ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {

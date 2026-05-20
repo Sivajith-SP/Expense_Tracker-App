@@ -1,9 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'firestore_service.dart';
 
 class AuthService {
   final _auth = FirebaseAuth.instance;
-  final _firestore = FirebaseFirestore.instance;
 
   // SIGN UP
   Future<String?> signUp({
@@ -23,12 +22,7 @@ class AuthService {
       await user.updateDisplayName(name);
 
       //  Create user document
-      await _firestore.collection("users").doc(uid).set({
-        "name": name,
-        "email": email,
-        "createdAt": Timestamp.now(),
-        "monthlyBudget": 0,
-      });
+      await FirestoreService().createUser(uid, name: name, email: email);
 
       await user.reload();
       return null;
